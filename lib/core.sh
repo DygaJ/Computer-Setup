@@ -250,7 +250,7 @@ core_prime_sudo() {
     return 0
   fi
   printf '==> Caching sudo credentials (you may be prompted once)...\n'
-  if ! sudo -v; then
+  if ! sudo -n true 2>/dev/null && ! sudo -v; then
     printf 'error: sudo authentication is required for this setup.\n' >&2
     printf '       Run it from an interactive terminal, or authenticate first with: sudo -v\n' >&2
     return 1
