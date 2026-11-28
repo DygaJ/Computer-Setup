@@ -31,7 +31,8 @@ DOTFILES_ONLY=false
 SELECTION_EXPLICIT=false
 TAG_FILTER_ACTIVE=false
 SELECTED_TAGS="[]"
-export TAG_FILTER_ACTIVE SELECTED_TAGS
+EXCLUDED_NAMES="[]"
+export TAG_FILTER_ACTIVE SELECTED_TAGS EXCLUDED_NAMES
 
 core_parse_args() {
   while [[ $# -gt 0 ]]; do
@@ -51,6 +52,12 @@ core_parse_args() {
         [[ "$SELECTED_TAGS" == "[]" ]] && \
           printf 'WARNING: --tags resolved to no categories — installing base only.\n' >&2
         TAG_FILTER_ACTIVE=true; SELECTION_EXPLICIT=true; shift ;;
+      --exclude)
+        if [[ -z "${2:-}" || "${2:-}" == -* ]]; then
+          printf 'ERROR: --exclude requires a comma-separated list of package names.\n' >&2
+          exit 1
+        fi
+        EXCLUDED_NAMES="$(core_csv_to_json "$2")"; shift ;;
       --dry-run)  DRY_RUN=true ;;
       --dotfiles) DOTFILES_ONLY=true ;;
       --distro|--platform)
@@ -323,7 +330,9 @@ CORE_JQ_DEFS='
 def prfor($plat): (.priority | if type == "object" then .[$plat] else . end);
 def optfor($plat): (.optional | if type == "object" then .[$plat] else . end);
 def envfor($plat): (.environment | if type == "object" then .[$plat] else . end);
+def excluded: (.name as $n | (env.EXCLUDED_NAMES // "[]" | fromjson) | index($n)) != null;
 def envok($plat; $w; $p):
+  (excluded | not) and
   (envfor($plat) as $e |
     ($e == null) or
     (($w == "true") and ($e | index("work"))) or
